@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HD Video Enhancer</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080d18;color:white;
+ font-family:Arial,sans-serif;padding:20px;
+}
+.container{max-width:650px;margin:auto}
+h1{text-align:center;color:#55c8ff}
+.subtitle{text-align:center;color:#aaa}
+.card{
+ background:#141e30;padding:20px;
+ border-radius:18px;margin-top:22px;
+ border:1px solid #263b59;
+}
+.upload{
+ border:2px dashed #399ce8;
+ border-radius:15px;padding:35px 12px;
+ text-align:center;
+}
+input{max-width:100%;margin-top:15px}
+video{width:100%;margin-top:15px;border-radius:12px}
+select,button{
+ width:100%;padding:14px;margin-top:15px;
+ border:0;border-radius:10px;font-size:16px;
+}
+button{background:#168fe5;color:white;font-weight:bold}
+button:disabled{opacity:.5}
+#status{color:#55c8ff;text-align:center;margin-top:15px}
+#download{display:none;text-align:center;color:#55c8ff;margin-top:15px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>HD VIDEO ENHANCER</h1>
+<p class="subtitle">Enhance your videos to 1080p HD</p>
+
+<div class="card">
+<h3>Upload Your Video</h3>
+<div class="upload">
+<p>Choose your video</p>
+<input type="file" id="file" accept="video/*">
+</div>
+<video id="preview" controls hidden></video>
+</div>
+
+<div class="card">
+<h3>Enhancement Quality</h3>
+<select id="quality">
+<option value="1920:1080">1080p Full HD</option>
+</select>
+<button id="enhance" disabled>ENHANCE VIDEO</button>
+<p id="status">Upload a video to get started</p>
+<a id="download">Download Enhanced Video</a>
+</div>
+</div>
+
+<script type="module">
+import { FFmpeg } from
+'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js';
+import { toBlobURL } from
+'https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js';
+
+const ffmpeg = new FFmpeg();
+const fileInput = document.getElementById('file');
+const preview = document.getElementById('preview');
+const button = document.getElementById('enhance');
+const status = document.getElementById('status');
+const download = document.getElementById('download');
+
+let videoFile;
+
+fileInput.onchange = () => {
+ videoFile = fileInput.files[0];
+ if(!videoFile) return;
+ preview.src = URL.createObjectURL(videoFile);
+ preview.hidden = false;
+ button.disabled = false;
+ status.textContent = 'Video ready!';
+ download.style.display = 'none';
+};
+
+button.onclick = async () => {
+ button.disabled = true;
+ download.style.display = 'none';
+ try {
+  status.textContent = 'Loading video engine...';
+
+  if(!ffmpeg.loaded){
+   const base = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+   await ffmpeg.load({
+    coreURL: await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),
+    wasmURL: await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')
+   });
+  }
+
+  status.textContent = 'Processing video... Please wait';
+
+  const inputName = 'input_video';
+  const outputName = 'enhanced_1080p.mp4';
+
+  await ffmpeg.writeFile(inputName,
+   new Uint8Array(await videoFile.arrayBuffer()));
+
+  await ffmpeg.exec([
+   '-i',inputName,
+   '-vf','scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2',
+   '-c:v','libx264','-preset','ultrafast','-crf','23',
+   '-c:a','aac','-b:a','128k',
+   '-movflags','+faststart',outputName
+  ]);
+
+  const data = await ffmpeg.readFile(outputName);
+  const blob = new Blob([data.buffer],{type:'video/mp4'});
+  download.href = URL.createObjectURL(blob);
+  download.download = outputName;
+  download.style.display = 'block';
+  status.textContent = '1080p video processing completed!';
+ } catch(error) {
+  console.error(error);
+  status.textContent = 'Processing failed. Try a smaller video.';
+ } finally {
+  button.disabled = false;
+ }
+};
+</script>
+</body>
+</html>
